@@ -1,13 +1,9 @@
-export function getSessionUser() {
-  const session = localStorage.getItem("projectHubSession");
+import { getSession } from "next-auth/react";
 
-  if (!session) {
-    return null;
-  }
-
-  return JSON.parse(session);
+export async function getSessionUser() {
+  return (await getSession())?.user ?? null;
 }
 
-export function getUserId() {
-  return getSessionUser()?.id ?? null;
+export async function getUserId() {
+  return (await getSessionUser())?.id ?? null;
 }
