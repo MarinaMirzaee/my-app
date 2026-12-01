@@ -21,8 +21,9 @@ import ProjectModal from "../components/ProjectModal";
 import LoadingState from "../components/LoadingState";
 import SearchFilter from "../components/SearchFilter";
 import UserFilter from "../components/UserFilter";
+import DateRangeFilter from "../components/DateRangeFilter";
 
-import { filterBySearch } from "../utils/filter";
+import { filterByDateRange, filterBySearch } from "../utils/filter";
 
 function Projects() {
   const { user } = useAuth();
@@ -44,6 +45,8 @@ function Projects() {
 
   const [search, setSearch] = useState("");
   const [userFilter, setUserFilter] = useState("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   function openCreate() {
     setProjectData(null);
@@ -143,11 +146,17 @@ function Projects() {
   const users = usersQuery.data;
 
   const searchedProjects = filterBySearch(projects, search);
-  const filteredProjects = userFilter === "all"
+  const userFilteredProjects = userFilter === "all"
     ? searchedProjects
     : searchedProjects.filter(
         (project) => project.owner === userFilter || project.members.includes(userFilter),
       );
+  const filteredProjects = filterByDateRange(
+    userFilteredProjects,
+    "createdAt",
+    fromDate,
+    toDate,
+  );
 
   function userName(id) {
     const found = users.find((user) => user.id === id);
@@ -177,6 +186,14 @@ function Projects() {
       />
       <div className="mb-4">
         <UserFilter users={users} value={userFilter} onChange={setUserFilter} />
+      </div>
+      <div className="mb-4">
+        <DateRangeFilter
+          from={fromDate}
+          to={toDate}
+          onFromChange={setFromDate}
+          onToChange={setToDate}
+        />
       </div>
 
       <div className="overflow-x-auto rounded bg-white shadow">

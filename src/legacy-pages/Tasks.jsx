@@ -20,8 +20,9 @@ import TaskModal from "../components/TaskModal";
 import LoadingState from "../components/LoadingState";
 import SearchFilter from "../components/SearchFilter";
 import UserFilter from "../components/UserFilter";
+import DateRangeFilter from "../components/DateRangeFilter";
 
-import { filterBySearch } from "../utils/filter";
+import { filterByDateRange, filterBySearch } from "../utils/filter";
 
 function Tasks() {
   const { user } = useAuth();
@@ -48,6 +49,8 @@ function Tasks() {
 
   const [search, setSearch] = useState("");
   const [userFilter, setUserFilter] = useState("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   function openCreate() {
     setTaskData(null);
@@ -172,11 +175,17 @@ function Tasks() {
   }));
 
   const searchedTasks = filterBySearch(searchableTasks, search);
-  const filteredTasks = userFilter === "all"
+  const userFilteredTasks = userFilter === "all"
     ? searchedTasks
     : searchedTasks.filter(
         (task) => task.assignee === userFilter || task.createdBy === userFilter,
       );
+  const filteredTasks = filterByDateRange(
+    userFilteredTasks,
+    "dueDate",
+    fromDate,
+    toDate,
+  );
 
   const projectGroups = projects
     .map((project) => ({
@@ -263,6 +272,14 @@ function Tasks() {
       />
       <div className="mb-4">
         <UserFilter users={users} value={userFilter} onChange={setUserFilter} />
+      </div>
+      <div className="mb-4">
+        <DateRangeFilter
+          from={fromDate}
+          to={toDate}
+          onFromChange={setFromDate}
+          onToChange={setToDate}
+        />
       </div>
 
       {filteredTasks.length === 0 ? (
