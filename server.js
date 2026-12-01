@@ -33,6 +33,26 @@ function toggleFollower(item, userId) {
     : [...followers, userId];
 }
 
+function notify(database, { actorId, entityType, entityId, title, message, followers = [] }) {
+  const recipients = new Set([
+    ...database.users.filter((user) => user.role === "admin").map((user) => user.id),
+    ...followers,
+  ]);
+  recipients.delete(actorId);
+  for (const userId of recipients) {
+    database.notifications.push({
+      id: randomUUID(),
+      userId,
+      entityType,
+      entityId: String(entityId),
+      title,
+      message,
+      createdAt: new Date().toISOString(),
+      readAt: null,
+    });
+  }
+}
+
 function sendJson(response, status, value) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(value));
@@ -146,6 +166,7 @@ export function createApiServer({
   if (!Array.isArray(database.users) || !Array.isArray(database.projects) || !Array.isArray(database.tasks)) {
     throw new Error("Database must contain users, projects, and tasks arrays.");
   }
+  if (!Array.isArray(database.notifications)) database.notifications = [];
 
   function persist() {
     writeFileSync(databasePath, `${JSON.stringify(database, null, 2)}\n`, "utf8");
@@ -282,6 +303,26 @@ export function createApiServer({
       fail(401, "Sign in is required.");
     }
 
+    if (parts[0] === "notifications") {
+      if (method === "GET" && parts.length === 1) {
+        sendJson(response, 200, database.notifications
+          .filter((notification) => notification.userId === user.id)
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+        return;
+      }
+      if (method === "PATCH" && parts.length === 3 && parts[2] === "read") {
+        const notification = database.notifications.find(
+          (item) => item.id === parts[1] && item.userId === user.id,
+        );
+        if (!notification) fail(404, "Notification not found.");
+        notification.readAt = new Date().toISOString();
+        persist();
+        sendJson(response, 200, notification);
+        return;
+      }
+      fail(404, "Not found.");
+    }
+
     if (method === "GET" && url.pathname === "/auth/me") {
       sendJson(response, 200, publicUser(user));
       return;
@@ -371,6 +412,14 @@ export function createApiServer({
           followers: [user.id],
         };
         database.projects.push(project);
+        notify(database, {
+          actorId: user.id,
+          entityType: "project",
+          entityId: project.id,
+          title: "New project",
+          message: `${user.name} created project “${project.title}”.`,
+          followers: project.followers,
+        });
         persist();
         sendJson(response, 201, project);
         return;
@@ -391,11 +440,27 @@ export function createApiServer({
           if (body.members !== undefined) project.members = validateMembers(body.members);
           if (body.updatedAt !== undefined) project.updatedAt = body.updatedAt;
           if (body.completedAt !== undefined) project.completedAt = body.completedAt;
+          notify(database, {
+            actorId: user.id,
+            entityType: "project",
+            entityId: project.id,
+            title: "Project updated",
+            message: `${user.name} updated project “${project.title}”.`,
+            followers: followersOf(project),
+          });
           persist();
           sendJson(response, 200, project);
           return;
         }
 
+        notify(database, {
+          actorId: user.id,
+          entityType: "project",
+          entityId: project.id,
+          title: "Project deleted",
+          message: `${user.name} deleted project “${project.title}”.`,
+          followers: followersOf(project),
+        });
         database.tasks = database.tasks.filter((task) => task.projectId !== project.id);
         database.projects = database.projects.filter((item) => item.id !== project.id);
         persist();
@@ -459,6 +524,14 @@ export function createApiServer({
           followers: [...new Set([user.id, ...followersOf(project)])],
         };
         database.tasks.push(task);
+        notify(database, {
+          actorId: user.id,
+          entityType: "task",
+          entityId: task.id,
+          title: "New task",
+          message: `${user.name} created task “${task.title}”.`,
+          followers: [...new Set([...followersOf(task), ...followersOf(project)])],
+        });
         persist();
         sendJson(response, 201, task);
         return;
@@ -483,6 +556,14 @@ export function createApiServer({
         task.projectId = projectId;
         task.assignee = assignee;
         task.parentId = parentId;
+        notify(database, {
+          actorId: user.id,
+          entityType: "task",
+          entityId: task.id,
+          title: "Task updated",
+          message: `${user.name} updated task “${task.title}”.`,
+          followers: [...new Set([...followersOf(task), ...followersOf(project)])],
+        });
         persist();
         sendJson(response, 200, task);
         return;
@@ -505,6 +586,14 @@ export function createApiServer({
             }
           }
         }
+        notify(database, {
+          actorId: user.id,
+          entityType: "task",
+          entityId: task.id,
+          title: "Task deleted",
+          message: `${user.name} deleted task “${task.title}”.`,
+          followers: [...new Set([...followersOf(task), ...followersOf(project)])],
+        });
         database.tasks = database.tasks.filter((item) => !idsToDelete.has(item.id));
         persist();
         sendJson(response, 200, {});
