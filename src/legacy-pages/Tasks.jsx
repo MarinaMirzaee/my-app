@@ -19,6 +19,7 @@ import { taskSchema } from "../schemas/schemas/taskSchema";
 import TaskModal from "../components/TaskModal";
 import LoadingState from "../components/LoadingState";
 import SearchFilter from "../components/SearchFilter";
+import UserFilter from "../components/UserFilter";
 
 import { filterBySearch } from "../utils/filter";
 
@@ -46,6 +47,7 @@ function Tasks() {
   const [errors, setErrors] = useState({});
 
   const [search, setSearch] = useState("");
+  const [userFilter, setUserFilter] = useState("all");
 
   function openCreate() {
     setTaskData(null);
@@ -169,7 +171,12 @@ function Tasks() {
     assigneeName: userName(task.assignee),
   }));
 
-  const filteredTasks = filterBySearch(searchableTasks, search);
+  const searchedTasks = filterBySearch(searchableTasks, search);
+  const filteredTasks = userFilter === "all"
+    ? searchedTasks
+    : searchedTasks.filter(
+        (task) => task.assignee === userFilter || task.createdBy === userFilter,
+      );
 
   const projectGroups = projects
     .map((project) => ({
@@ -254,6 +261,9 @@ function Tasks() {
         resultCount={filteredTasks.length}
         totalCount={tasks.length}
       />
+      <div className="mb-4">
+        <UserFilter users={users} value={userFilter} onChange={setUserFilter} />
+      </div>
 
       {filteredTasks.length === 0 ? (
         <p className="rounded bg-white p-6 text-center text-gray-500 shadow">

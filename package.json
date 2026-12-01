@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "node --test",
-    "server": "node server.js"
+    "server": "node server.js",
+    "admin:create": "node scripts/create-admin.js"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.105.3",

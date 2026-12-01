@@ -20,6 +20,7 @@ import { canManageProject } from "../utils/permissions";
 import ProjectModal from "../components/ProjectModal";
 import LoadingState from "../components/LoadingState";
 import SearchFilter from "../components/SearchFilter";
+import UserFilter from "../components/UserFilter";
 
 import { filterBySearch } from "../utils/filter";
 
@@ -42,6 +43,7 @@ function Projects() {
   const [errors, setErrors] = useState({});
 
   const [search, setSearch] = useState("");
+  const [userFilter, setUserFilter] = useState("all");
 
   function openCreate() {
     setProjectData(null);
@@ -140,7 +142,12 @@ function Projects() {
 
   const users = usersQuery.data;
 
-  const filteredProjects = filterBySearch(projects, search);
+  const searchedProjects = filterBySearch(projects, search);
+  const filteredProjects = userFilter === "all"
+    ? searchedProjects
+    : searchedProjects.filter(
+        (project) => project.owner === userFilter || project.members.includes(userFilter),
+      );
 
   function userName(id) {
     const found = users.find((user) => user.id === id);
@@ -168,6 +175,9 @@ function Projects() {
         resultCount={filteredProjects.length}
         totalCount={projects.length}
       />
+      <div className="mb-4">
+        <UserFilter users={users} value={userFilter} onChange={setUserFilter} />
+      </div>
 
       <div className="overflow-x-auto rounded bg-white shadow">
         <table className="w-full text-left text-sm">
