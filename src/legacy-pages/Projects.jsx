@@ -6,6 +6,7 @@ import {
   useCreateProject,
   useUpdateProject,
   useDeleteProject,
+  useToggleProjectFollow,
 } from "../hooks/useProjects";
 
 import { useUsers } from "../hooks/useUsers";
@@ -36,6 +37,7 @@ function Projects() {
   const updateMutation = useUpdateProject();
 
   const deleteMutation = useDeleteProject();
+  const followMutation = useToggleProjectFollow();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -254,6 +256,14 @@ function Projects() {
                   <td className="p-3">{formatDate(project.completedAt)}</td>
 
                   <td className="p-3">
+                    <>
+                      <button
+                        onClick={() => followMutation.mutate(project.id)}
+                        className="mr-3 text-indigo-600 hover:underline"
+                        disabled={followMutation.isPending}
+                      >
+                        {project.followers?.includes(user.id) ? "Unfollow" : "Follow"}
+                      </button>
                     {canManage ? (
                       <>
                         <button
@@ -273,6 +283,7 @@ function Projects() {
                     ) : (
                       <span className="text-xs text-gray-400">View only</span>
                     )}
+                    </>
                   </td>
                 </tr>
               );

@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { getTasks, createTask, updateTask, deleteTask } from "../api/tasks";
+import { getTasks, createTask, updateTask, deleteTask, toggleTaskFollow } from "../api/tasks";
 
 import { useAuth } from "../context/useAuth";
 
@@ -54,5 +54,13 @@ export function useDeleteTask() {
         queryKey: ["tasks"],
       });
     },
+  });
+}
+
+export function useToggleTaskFollow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: toggleTaskFollow,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tasks"] }),
   });
 }

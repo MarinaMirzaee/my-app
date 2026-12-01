@@ -5,6 +5,7 @@ import {
   useCreateTask,
   useUpdateTask,
   useDeleteTask,
+  useToggleTaskFollow,
 } from "../hooks/useTasks";
 
 import { useProjects } from "../hooks/useProjects";
@@ -40,6 +41,7 @@ function Tasks() {
   const updateMutation = useUpdateTask();
 
   const deleteMutation = useDeleteTask();
+  const followMutation = useToggleTaskFollow();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -225,6 +227,13 @@ function Tasks() {
         <td className="p-3">{formatDate(task.completedAt)}</td>
 
         <td className="p-3 whitespace-nowrap">
+          <button
+            onClick={() => followMutation.mutate(task.id)}
+            className="mr-3 text-indigo-600 hover:underline"
+            disabled={followMutation.isPending}
+          >
+            {task.followers?.includes(user.id) ? "Unfollow" : "Follow"}
+          </button>
           <button
             onClick={() => openEdit(task)}
             className="mr-3 text-indigo-600 hover:underline"

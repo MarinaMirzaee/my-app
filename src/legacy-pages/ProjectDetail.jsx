@@ -1,13 +1,14 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import { useProject } from "../hooks/useProjects";
+import { useProject, useToggleProjectFollow } from "../hooks/useProjects";
 
 import {
   useTasks,
   useCreateTask,
   useUpdateTask,
   useDeleteTask,
+  useToggleTaskFollow,
 } from "../hooks/useTasks";
 
 import { useUsers } from "../hooks/useUsers";
@@ -44,6 +45,8 @@ function ProjectDetail({ id }) {
   const updateMutation = useUpdateTask();
 
   const deleteMutation = useDeleteTask();
+  const projectFollowMutation = useToggleProjectFollow();
+  const taskFollowMutation = useToggleTaskFollow();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -197,7 +200,16 @@ function ProjectDetail({ id }) {
       </Link>
 
       <div className="mb-6 mt-3 rounded bg-white p-5 shadow">
-        <h1 className="text-2xl font-bold">{project.title}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">{project.title}</h1>
+          <button
+            onClick={() => projectFollowMutation.mutate(project.id)}
+            className="rounded border border-indigo-600 px-3 py-1 text-indigo-600 hover:bg-indigo-50"
+            disabled={projectFollowMutation.isPending}
+          >
+            {project.followers?.includes(user.id) ? "Unfollow project" : "Follow project"}
+          </button>
+        </div>
 
         <p className="mt-2 text-sm text-gray-500">
           Owner: {users.find((user) => user.id === project.owner)?.name}
@@ -289,7 +301,14 @@ function ProjectDetail({ id }) {
 
                 {canManage && (
                   <td className="p-3 whitespace-nowrap">
-                    <button
+                      <button
+                        onClick={() => taskFollowMutation.mutate(task.id)}
+                        className="mr-3 text-indigo-600 hover:underline"
+                        disabled={taskFollowMutation.isPending}
+                      >
+                        {task.followers?.includes(user.id) ? "Unfollow" : "Follow"}
+                      </button>
+                      <button
                       onClick={() => openEdit(task)}
                       className="mr-3 text-indigo-600 hover:underline"
                     >

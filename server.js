@@ -22,6 +22,17 @@ function publicUser(user) {
   };
 }
 
+function followersOf(item) {
+  return Array.isArray(item.followers) ? item.followers : [];
+}
+
+function toggleFollower(item, userId) {
+  const followers = followersOf(item);
+  item.followers = followers.includes(userId)
+    ? followers.filter((id) => id !== userId)
+    : [...followers, userId];
+}
+
 function sendJson(response, status, value) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(value));
@@ -357,6 +368,7 @@ export function createApiServer({
           createdAt: body.createdAt || new Date().toISOString(),
           updatedAt: body.updatedAt || new Date().toISOString(),
           completedAt: body.completedAt ?? null,
+          followers: [user.id],
         };
         database.projects.push(project);
         persist();
@@ -391,6 +403,16 @@ export function createApiServer({
         return;
       }
 
+      if (parts.length === 3 && parts[2] === "follow" && method === "POST") {
+        const project = getProjectById(parts[1]);
+        if (!project) fail(404, "Project not found.");
+        if (!canAccessProject(user, project)) fail(403, "You do not have permission to follow this project.");
+        toggleFollower(project, user.id);
+        persist();
+        sendJson(response, 200, project);
+        return;
+      }
+
       fail(404, "Not found.");
     }
 
@@ -398,7 +420,12 @@ export function createApiServer({
       if (method === "GET" && parts.length === 1) {
         const projects = database.projects.filter((project) => canAccessProject(user, project));
         const projectIds = new Set(projects.map((project) => project.id));
-        sendJson(response, 200, database.tasks.filter((task) => projectIds.has(task.projectId)));
+        sendJson(response, 200, database.tasks
+          .filter((task) => projectIds.has(task.projectId))
+          .map((task) => ({
+            ...task,
+            followers: [...new Set([...followersOf(task), ...followersOf(database.projects.find((project) => project.id === task.projectId))])],
+          })));
         return;
       }
 
@@ -429,6 +456,7 @@ export function createApiServer({
           createdAt: body.createdAt || new Date().toISOString(),
           updatedAt: body.updatedAt || new Date().toISOString(),
           completedAt: body.completedAt ?? null,
+          followers: [...new Set([user.id, ...followersOf(project)])],
         };
         database.tasks.push(task);
         persist();
@@ -480,6 +508,20 @@ export function createApiServer({
         database.tasks = database.tasks.filter((item) => !idsToDelete.has(item.id));
         persist();
         sendJson(response, 200, {});
+        return;
+      }
+
+      if (parts.length === 3 && parts[2] === "follow" && method === "POST") {
+        const task = database.tasks.find((item) => String(item.id) === parts[1]);
+        if (!task) fail(404, "Task not found.");
+        const project = database.projects.find((item) => item.id === task.projectId);
+        if (!project || !canAccessProject(user, project)) fail(403, "You do not have permission to follow this task.");
+        toggleFollower(task, user.id);
+        persist();
+        sendJson(response, 200, {
+          ...task,
+          followers: [...new Set([...followersOf(task), ...followersOf(project)])],
+        });
         return;
       }
 

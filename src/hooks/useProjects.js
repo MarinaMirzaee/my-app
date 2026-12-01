@@ -6,6 +6,7 @@ import {
   createProject,
   updateProject,
   deleteProject,
+  toggleProjectFollow,
 } from "../api/projects";
 
 import { useAuth } from "../context/useAuth";
@@ -76,5 +77,13 @@ export function useDeleteProject() {
         queryKey: ["tasks"],
       });
     },
+  });
+}
+
+export function useToggleProjectFollow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: toggleProjectFollow,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["projects"] }),
   });
 }

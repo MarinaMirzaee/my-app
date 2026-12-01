@@ -110,3 +110,9 @@ export async function deleteTask(id, user) {
   const res = await apiFetch(`/tasks/${id}`, { method: "DELETE" });
   if (!res.ok) throw await readApiError(res, "Could not delete task.");
 }
+
+export async function toggleTaskFollow(id) {
+  const res = await apiFetch(`/tasks/${id}/follow`, { method: "POST" });
+  if (!res.ok) throw await readApiError(res, "Could not update task follow state.");
+  return res.json();
+}
