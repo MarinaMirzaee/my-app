@@ -1,4 +1,5 @@
 import { useAuth } from "../context/useAuth";
+import Link from "next/link";
 import { useMarkNotificationRead, useNotifications } from "../hooks/useNotifications";
 
 function DashboardNavbar() {
@@ -20,6 +21,7 @@ function DashboardNavbar() {
       </div>
 
       <div className="flex items-center gap-4">
+        <Link href="/dashboard/notifications" className="text-sm text-indigo-600 hover:underline">All notifications</Link>
         <details className="relative">
           <summary className="cursor-pointer list-none rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100">
             Notifications{unread.length ? ` (${unread.length})` : ""}
