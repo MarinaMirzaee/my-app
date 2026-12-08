@@ -175,6 +175,7 @@ export function createApiServer({
       CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, title TEXT NOT NULL, owner TEXT NOT NULL, members TEXT NOT NULL DEFAULT '[]', createdAt TEXT, updatedAt TEXT, completedAt TEXT);
       CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, projectId INTEGER NOT NULL, parentId INTEGER, priority TEXT, status TEXT, assignee TEXT, createdBy TEXT, createdAt TEXT, updatedAt TEXT, completedAt TEXT, dueDate TEXT, followers TEXT NOT NULL DEFAULT '[]');
       CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, userId TEXT NOT NULL, type TEXT, title TEXT, message TEXT, read INTEGER NOT NULL DEFAULT 0, createdAt TEXT);
+      CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, taskId INTEGER NOT NULL, authorId TEXT NOT NULL, body TEXT NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
     `);
     const count = sqlite.prepare("SELECT COUNT(*) AS count FROM users").get().count;
     if (count === 0 && existsSync(resolve(ROOT, "db.json"))) {
@@ -190,6 +191,7 @@ export function createApiServer({
         projects: readRows("projects", ["id", "title", "owner", "members", "createdAt", "updatedAt", "completedAt"], ["members"]),
         tasks: readRows("tasks", ["id", "title", "projectId", "parentId", "priority", "status", "assignee", "createdBy", "createdAt", "updatedAt", "completedAt", "dueDate", "followers"], ["followers"]),
         notifications: readRows("notifications", ["id", "userId", "type", "title", "message", "read", "createdAt"]),
+        comments: readRows("comments", ["id", "taskId", "authorId", "body", "createdAt", "updatedAt"]),
       };
     }
   }
@@ -197,6 +199,7 @@ export function createApiServer({
     throw new Error("Database must contain users, projects, and tasks arrays.");
   }
   if (!Array.isArray(database.notifications)) database.notifications = [];
+  if (!Array.isArray(database.comments)) database.comments = [];
 
   function persist() {
     if (isJsonDatabase) {
@@ -205,7 +208,7 @@ export function createApiServer({
     }
     sqlite.exec("BEGIN TRANSACTION;");
     try {
-      sqlite.exec("DELETE FROM users; DELETE FROM projects; DELETE FROM tasks; DELETE FROM notifications;");
+      sqlite.exec("DELETE FROM users; DELETE FROM projects; DELETE FROM tasks; DELETE FROM notifications; DELETE FROM comments;");
       const insert = (table, columns, rows, jsonColumns = []) => {
         const statement = sqlite.prepare(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`);
         for (const row of rows || []) statement.run(...columns.map((column) => jsonColumns.includes(column) ? JSON.stringify(row[column] ?? []) : row[column] ?? null));
@@ -214,6 +217,7 @@ export function createApiServer({
       insert("projects", ["id", "title", "owner", "members", "createdAt", "updatedAt", "completedAt"], database.projects, ["members"]);
       insert("tasks", ["id", "title", "projectId", "parentId", "priority", "status", "assignee", "createdBy", "createdAt", "updatedAt", "completedAt", "dueDate", "followers"], database.tasks, ["followers"]);
       insert("notifications", ["id", "userId", "type", "title", "message", "read", "createdAt"], database.notifications);
+      insert("comments", ["id", "taskId", "authorId", "body", "createdAt", "updatedAt"], database.comments);
       sqlite.exec("COMMIT;");
     } catch (error) {
       sqlite.exec("ROLLBACK;");
@@ -533,6 +537,39 @@ export function createApiServer({
     }
 
     if (parts[0] === "tasks") {
+      if (parts.length >= 3 && parts[2] === "comments") {
+        const task = database.tasks.find((item) => String(item.id) === parts[1]);
+        if (!task) fail(404, "Task not found.");
+        const project = database.projects.find((item) => item.id === task.projectId);
+        if (!project || !canAccessProject(user, project)) fail(403, "You do not have permission to view this task.");
+        if (method === "GET" && parts.length === 3) {
+          sendJson(response, 200, database.comments.filter((comment) => comment.taskId === task.id).map((comment) => ({
+            ...comment,
+            author: publicUser(getUserById(comment.authorId)),
+          })));
+          return;
+        }
+        if (method === "POST" && parts.length === 3) {
+          const body = await readBody(request);
+          if (typeof body.body !== "string" || !body.body.trim()) fail(400, "Comment cannot be empty.");
+          const now = new Date().toISOString();
+          const comment = { id: randomUUID(), taskId: task.id, authorId: user.id, body: body.body.trim(), createdAt: now, updatedAt: now };
+          database.comments.push(comment);
+          persist();
+          sendJson(response, 201, { ...comment, author: publicUser(user) });
+          return;
+        }
+        if (method === "DELETE" && parts.length === 4) {
+          const comment = database.comments.find((item) => item.id === parts[3] && item.taskId === task.id);
+          if (!comment) fail(404, "Comment not found.");
+          if (comment.authorId !== user.id && user.role !== "admin") fail(403, "You can only delete your own comments.");
+          database.comments = database.comments.filter((item) => item.id !== comment.id);
+          persist();
+          sendJson(response, 200, {});
+          return;
+        }
+        fail(404, "Not found.");
+      }
       if (method === "GET" && parts.length === 1) {
         const projects = database.projects.filter((project) => canAccessProject(user, project));
         const projectIds = new Set(projects.map((project) => project.id));

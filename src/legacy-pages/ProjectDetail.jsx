@@ -20,6 +20,7 @@ import { formatDate, formatDueDate, isOverdue } from "../utils/date";
 import LoadingState from "../components/LoadingState";
 import TaskModal from "../components/TaskModal";
 import SearchFilter from "../components/SearchFilter";
+import TaskComments from "../components/TaskComments";
 
 import { filterBySearch } from "../utils/filter";
 import { validate } from "../utils/validate";
@@ -55,6 +56,7 @@ function ProjectDetail({ id }) {
   const [errors, setErrors] = useState({});
 
   const [search, setSearch] = useState("");
+  const [commentTaskId, setCommentTaskId] = useState(null);
 
   function openCreate() {
     setTaskData(null);
@@ -261,6 +263,7 @@ function ProjectDetail({ id }) {
 
               <th className="p-3">Due date</th>
 
+              <th className="p-3">Comments</th>
               {canManage && <th className="p-3">Actions</th>}
             </tr>
           </thead>
@@ -269,7 +272,7 @@ function ProjectDetail({ id }) {
             {filteredTasks.length === 0 && (
               <tr>
                 <td
-                  colSpan={canManage ? 7 : 6}
+                  colSpan={canManage ? 8 : 7}
                   className="p-6 text-center text-gray-500"
                 >
                   {projectTasks.length
@@ -280,6 +283,7 @@ function ProjectDetail({ id }) {
             )}
 
             {filteredTasks.map((task) => (
+              <>
               <tr key={task.id} className="border-t">
                 <td className="p-3 font-medium">{task.title}</td>
 
@@ -321,9 +325,13 @@ function ProjectDetail({ id }) {
                     >
                       Delete
                     </button>
+                    <button onClick={() => setCommentTaskId(commentTaskId === task.id ? null : task.id)} className="ml-3 text-indigo-600 hover:underline">Comments</button>
                   </td>
                 )}
+                {!canManage && <td className="p-3"><button onClick={() => setCommentTaskId(commentTaskId === task.id ? null : task.id)} className="text-indigo-600 hover:underline">Comments</button></td>}
               </tr>
+              {commentTaskId === task.id && <tr><td colSpan={canManage ? 8 : 7} className="px-3 pb-3"><TaskComments taskId={task.id} /></td></tr>}
+              </>
             ))}
           </tbody>
         </table>
