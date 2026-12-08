@@ -562,7 +562,10 @@ export function createApiServer({
           if (typeof body.body !== "string" || !body.body.trim()) fail(400, "Comment cannot be empty.");
           const now = new Date().toISOString();
           const mentionTokens = [...new Set((body.body.match(/@[a-zA-Z0-9._-]+/g) || []).map((token) => token.slice(1).toLowerCase()))];
-          const mentionedUsers = database.users.filter((candidate) => mentionTokens.includes(candidate.email.split("@")[0].toLowerCase()));
+          const mentionedUsers = database.users.filter((candidate) =>
+            mentionTokens.includes(candidate.email.split("@")[0].toLowerCase()) &&
+            canAccessProject(candidate, project),
+          );
           const comment = { id: randomUUID(), taskId: task.id, authorId: user.id, body: body.body.trim(), mentions: mentionedUsers.map((candidate) => candidate.id), createdAt: now, updatedAt: now };
           database.comments.push(comment);
           for (const mentioned of mentionedUsers) {
