@@ -177,6 +177,13 @@ export function createApiServer({
       CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, userId TEXT NOT NULL, type TEXT, title TEXT, message TEXT, read INTEGER NOT NULL DEFAULT 0, createdAt TEXT);
       CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, taskId INTEGER NOT NULL, authorId TEXT NOT NULL, body TEXT NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
     `);
+    for (const statement of [
+      "ALTER TABLE notifications ADD COLUMN entityType TEXT",
+      "ALTER TABLE notifications ADD COLUMN entityId TEXT",
+      "ALTER TABLE notifications ADD COLUMN readAt TEXT",
+    ]) {
+      try { sqlite.exec(statement); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
+    }
     try { sqlite.exec("ALTER TABLE comments ADD COLUMN mentions TEXT NOT NULL DEFAULT '[]'"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
     const count = sqlite.prepare("SELECT COUNT(*) AS count FROM users").get().count;
     if (count === 0 && existsSync(resolve(ROOT, "db.json"))) {
@@ -191,7 +198,7 @@ export function createApiServer({
         users: readRows("users", ["id", "name", "email", "role", "passwordSalt", "passwordHash"]),
         projects: readRows("projects", ["id", "title", "owner", "members", "createdAt", "updatedAt", "completedAt"], ["members"]),
         tasks: readRows("tasks", ["id", "title", "projectId", "parentId", "priority", "status", "assignee", "createdBy", "createdAt", "updatedAt", "completedAt", "dueDate", "followers"], ["followers"]),
-        notifications: readRows("notifications", ["id", "userId", "type", "title", "message", "read", "createdAt"]),
+        notifications: readRows("notifications", ["id", "userId", "entityType", "entityId", "title", "message", "readAt", "createdAt"]),
         comments: readRows("comments", ["id", "taskId", "authorId", "body", "mentions", "createdAt", "updatedAt"], ["mentions"]),
       };
     }
@@ -217,7 +224,7 @@ export function createApiServer({
       insert("users", ["id", "name", "email", "role", "passwordSalt", "passwordHash"], database.users);
       insert("projects", ["id", "title", "owner", "members", "createdAt", "updatedAt", "completedAt"], database.projects, ["members"]);
       insert("tasks", ["id", "title", "projectId", "parentId", "priority", "status", "assignee", "createdBy", "createdAt", "updatedAt", "completedAt", "dueDate", "followers"], database.tasks, ["followers"]);
-      insert("notifications", ["id", "userId", "type", "title", "message", "read", "createdAt"], database.notifications);
+      insert("notifications", ["id", "userId", "entityType", "entityId", "title", "message", "readAt", "createdAt"], database.notifications);
       insert("comments", ["id", "taskId", "authorId", "body", "mentions", "createdAt", "updatedAt"], database.comments, ["mentions"]);
       sqlite.exec("COMMIT;");
     } catch (error) {
