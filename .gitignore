@@ -23,3 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 .next/
+
+# Local SQLite runtime database
+data/*.sqlite
+data/*.sqlite-*

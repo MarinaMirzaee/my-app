@@ -1,13 +1,14 @@
 import { createHmac, pbkdf2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { createServer } from "node:http";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const DEFAULT_DATABASE_PATH = resolve(ROOT, "db.json");
+const DEFAULT_DATABASE_PATH = resolve(ROOT, "data", "projecthub.sqlite");
 const HASH_ITERATIONS = 210_000;
 const TOKEN_LIFETIME_MS = 12 * 60 * 60 * 1000;
 const VALID_PRIORITIES = new Set(["low", "medium", "high"]);
@@ -158,19 +159,69 @@ export function createApiServer({
   databasePath = DEFAULT_DATABASE_PATH,
   sessionSecret = process.env.SESSION_SECRET || randomBytes(32).toString("hex"),
 } = {}) {
-  if (!existsSync(databasePath)) {
-    throw new Error(`Database file not found: ${databasePath}`);
-  }
+  const isJsonDatabase = databasePath.toLowerCase().endsWith(".json");
+  let database;
+  let sqlite;
 
-  const database = JSON.parse(readFileSync(databasePath, "utf8"));
+  if (isJsonDatabase) {
+    if (!existsSync(databasePath)) throw new Error(`Database file not found: ${databasePath}`);
+    database = JSON.parse(readFileSync(databasePath, "utf8"));
+  } else {
+    mkdirSync(dirname(databasePath), { recursive: true });
+    sqlite = new DatabaseSync(databasePath);
+    sqlite.exec(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, role TEXT NOT NULL, passwordSalt TEXT NOT NULL, passwordHash TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, title TEXT NOT NULL, owner TEXT NOT NULL, members TEXT NOT NULL DEFAULT '[]', createdAt TEXT, updatedAt TEXT, completedAt TEXT);
+      CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, projectId INTEGER NOT NULL, parentId INTEGER, priority TEXT, status TEXT, assignee TEXT, createdBy TEXT, createdAt TEXT, updatedAt TEXT, completedAt TEXT, dueDate TEXT, followers TEXT NOT NULL DEFAULT '[]');
+      CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, userId TEXT NOT NULL, type TEXT, title TEXT, message TEXT, read INTEGER NOT NULL DEFAULT 0, createdAt TEXT);
+    `);
+    const count = sqlite.prepare("SELECT COUNT(*) AS count FROM users").get().count;
+    if (count === 0 && existsSync(resolve(ROOT, "db.json"))) {
+      database = JSON.parse(readFileSync(resolve(ROOT, "db.json"), "utf8"));
+    } else {
+      const readRows = (table, columns, jsonColumns = []) => sqlite.prepare(`SELECT ${columns.join(", ")} FROM ${table}`).all().map((row) => {
+        const result = { ...row };
+        for (const column of jsonColumns) result[column] = JSON.parse(result[column] || "[]");
+        return result;
+      });
+      database = {
+        users: readRows("users", ["id", "name", "email", "role", "passwordSalt", "passwordHash"]),
+        projects: readRows("projects", ["id", "title", "owner", "members", "createdAt", "updatedAt", "completedAt"], ["members"]),
+        tasks: readRows("tasks", ["id", "title", "projectId", "parentId", "priority", "status", "assignee", "createdBy", "createdAt", "updatedAt", "completedAt", "dueDate", "followers"], ["followers"]),
+        notifications: readRows("notifications", ["id", "userId", "type", "title", "message", "read", "createdAt"]),
+      };
+    }
+  }
   if (!Array.isArray(database.users) || !Array.isArray(database.projects) || !Array.isArray(database.tasks)) {
     throw new Error("Database must contain users, projects, and tasks arrays.");
   }
   if (!Array.isArray(database.notifications)) database.notifications = [];
 
   function persist() {
-    writeFileSync(databasePath, `${JSON.stringify(database, null, 2)}\n`, "utf8");
+    if (isJsonDatabase) {
+      writeFileSync(databasePath, `${JSON.stringify(database, null, 2)}\n`, "utf8");
+      return;
+    }
+    sqlite.exec("BEGIN TRANSACTION;");
+    try {
+      sqlite.exec("DELETE FROM users; DELETE FROM projects; DELETE FROM tasks; DELETE FROM notifications;");
+      const insert = (table, columns, rows, jsonColumns = []) => {
+        const statement = sqlite.prepare(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`);
+        for (const row of rows || []) statement.run(...columns.map((column) => jsonColumns.includes(column) ? JSON.stringify(row[column] ?? []) : row[column] ?? null));
+      };
+      insert("users", ["id", "name", "email", "role", "passwordSalt", "passwordHash"], database.users);
+      insert("projects", ["id", "title", "owner", "members", "createdAt", "updatedAt", "completedAt"], database.projects, ["members"]);
+      insert("tasks", ["id", "title", "projectId", "parentId", "priority", "status", "assignee", "createdBy", "createdAt", "updatedAt", "completedAt", "dueDate", "followers"], database.tasks, ["followers"]);
+      insert("notifications", ["id", "userId", "type", "title", "message", "read", "createdAt"], database.notifications);
+      sqlite.exec("COMMIT;");
+    } catch (error) {
+      sqlite.exec("ROLLBACK;");
+      throw error;
+    }
   }
+
+  if (!isJsonDatabase) persist();
 
   function getUserById(id) {
     return database.users.find((user) => user.id === id);
