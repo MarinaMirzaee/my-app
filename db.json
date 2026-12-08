@@ -47,6 +47,14 @@
       "role": "user",
       "passwordSalt": "24a2ffe311a70ceb5ff6b7c61a1ac2c3",
       "passwordHash": "4053932db6419659e85c4596c9f6f110859a21cc75b0a05685073caa756057d7"
+    },
+    {
+      "id": "7ac91fc7-5595-4a49-89fe-e7b1eb3ac47e",
+      "name": "nadia",
+      "email": "nadia124@gmail.com",
+      "role": "user",
+      "passwordSalt": "da480865e339e13d1d3a57e52af977d6",
+      "passwordHash": "c2976ebbc70af5c4c6d97dadb21ebe594a38482b88bceff5b1518aa224e1a62d"
     }
   ],
   "projects": [
@@ -126,6 +134,17 @@
       "completedAt": "2026-11-16T09:46:42.145Z",
       "owner": "9017965e-a150-44dc-b5a1-6b8595a7c9cd",
       "id": 7
+    },
+    {
+      "id": 8,
+      "title": "test3",
+      "owner": "9017965e-a150-44dc-b5a1-6b8595a7c9cd",
+      "members": [
+        "334c119e-a596-4c88-80db-acb76998de10"
+      ],
+      "createdAt": "2026-12-01T19:54:48.309Z",
+      "updatedAt": "2026-12-01T19:54:48.309Z",
+      "completedAt": null
     }
   ],
   "tasks": [
@@ -199,5 +218,6 @@
       "completedAt": null,
       "id": 7
     }
-  ]
+  ],
+  "notifications": []
 }

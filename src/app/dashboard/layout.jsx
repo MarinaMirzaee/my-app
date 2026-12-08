@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { useAuth } from "../../context/useAuth";
 export default function Layout({ children }) {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   const router = useRouter();
-  useEffect(() => { if (user === null) router.replace("/signin"); }, [user, router]);
-  if (!user) return null;
+  useEffect(() => {
+    if (status === "unauthenticated") router.replace("/signin");
+  }, [status, router]);
+  if (status === "loading" || !user) return null;
   return <DashboardLayout>{children}</DashboardLayout>;
 }

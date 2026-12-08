@@ -110,6 +110,7 @@ export async function deleteProject(id, user) {
 
 export async function toggleProjectFollow(id) {
   const res = await apiFetch(`/projects/${id}/follow`, { method: "POST" });
-  if (!res.ok) throw await readApiError(res, "Could not update project follow state.");
+  if (!res.ok)
+    throw await readApiError(res, "Could not update project follow state.");
   return res.json();
 }
