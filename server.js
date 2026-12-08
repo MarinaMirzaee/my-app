@@ -177,6 +177,7 @@ export function createApiServer({
       CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, userId TEXT NOT NULL, type TEXT, title TEXT, message TEXT, read INTEGER NOT NULL DEFAULT 0, createdAt TEXT);
       CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, taskId INTEGER NOT NULL, authorId TEXT NOT NULL, body TEXT NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
     `);
+    try { sqlite.exec("ALTER TABLE comments ADD COLUMN mentions TEXT NOT NULL DEFAULT '[]'"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
     const count = sqlite.prepare("SELECT COUNT(*) AS count FROM users").get().count;
     if (count === 0 && existsSync(resolve(ROOT, "db.json"))) {
       database = JSON.parse(readFileSync(resolve(ROOT, "db.json"), "utf8"));
@@ -191,7 +192,7 @@ export function createApiServer({
         projects: readRows("projects", ["id", "title", "owner", "members", "createdAt", "updatedAt", "completedAt"], ["members"]),
         tasks: readRows("tasks", ["id", "title", "projectId", "parentId", "priority", "status", "assignee", "createdBy", "createdAt", "updatedAt", "completedAt", "dueDate", "followers"], ["followers"]),
         notifications: readRows("notifications", ["id", "userId", "type", "title", "message", "read", "createdAt"]),
-        comments: readRows("comments", ["id", "taskId", "authorId", "body", "createdAt", "updatedAt"]),
+        comments: readRows("comments", ["id", "taskId", "authorId", "body", "mentions", "createdAt", "updatedAt"], ["mentions"]),
       };
     }
   }
@@ -217,7 +218,7 @@ export function createApiServer({
       insert("projects", ["id", "title", "owner", "members", "createdAt", "updatedAt", "completedAt"], database.projects, ["members"]);
       insert("tasks", ["id", "title", "projectId", "parentId", "priority", "status", "assignee", "createdBy", "createdAt", "updatedAt", "completedAt", "dueDate", "followers"], database.tasks, ["followers"]);
       insert("notifications", ["id", "userId", "type", "title", "message", "read", "createdAt"], database.notifications);
-      insert("comments", ["id", "taskId", "authorId", "body", "createdAt", "updatedAt"], database.comments);
+      insert("comments", ["id", "taskId", "authorId", "body", "mentions", "createdAt", "updatedAt"], database.comments, ["mentions"]);
       sqlite.exec("COMMIT;");
     } catch (error) {
       sqlite.exec("ROLLBACK;");
@@ -553,8 +554,13 @@ export function createApiServer({
           const body = await readBody(request);
           if (typeof body.body !== "string" || !body.body.trim()) fail(400, "Comment cannot be empty.");
           const now = new Date().toISOString();
-          const comment = { id: randomUUID(), taskId: task.id, authorId: user.id, body: body.body.trim(), createdAt: now, updatedAt: now };
+          const mentionTokens = [...new Set((body.body.match(/@[a-zA-Z0-9._-]+/g) || []).map((token) => token.slice(1).toLowerCase()))];
+          const mentionedUsers = database.users.filter((candidate) => mentionTokens.includes(candidate.email.split("@")[0].toLowerCase()));
+          const comment = { id: randomUUID(), taskId: task.id, authorId: user.id, body: body.body.trim(), mentions: mentionedUsers.map((candidate) => candidate.id), createdAt: now, updatedAt: now };
           database.comments.push(comment);
+          for (const mentioned of mentionedUsers) {
+            if (mentioned.id !== user.id) database.notifications.push({ id: randomUUID(), userId: mentioned.id, entityType: "task-comment", entityId: String(task.id), title: "You were mentioned", message: `${user.name} mentioned you in a comment on “${task.title}”.`, createdAt: now, readAt: null });
+          }
           persist();
           sendJson(response, 201, { ...comment, author: publicUser(user) });
           return;

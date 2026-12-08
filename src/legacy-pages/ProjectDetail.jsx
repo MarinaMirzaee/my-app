@@ -330,7 +330,7 @@ function ProjectDetail({ id }) {
                 )}
                 {!canManage && <td className="p-3"><button onClick={() => setCommentTaskId(commentTaskId === task.id ? null : task.id)} className="text-indigo-600 hover:underline">Comments</button></td>}
               </tr>
-              {commentTaskId === task.id && <tr><td colSpan={canManage ? 8 : 7} className="px-3 pb-3"><TaskComments taskId={task.id} /></td></tr>}
+              {commentTaskId === task.id && <tr><td colSpan={canManage ? 8 : 7} className="px-3 pb-3"><TaskComments taskId={task.id} users={users} /></td></tr>}
               </>
             ))}
           </tbody>
